@@ -1,65 +1,181 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+import Link from "next/link";
+import { CalendarPlus, UtensilsCrossed, Flame, Droplets } from "lucide-react";
+import { useDashboard } from "@/hooks/useDashboard";
+import { TodayPlanCard } from "@/components/dashboard/TodayPlanCard";
+import { WaterTracker } from "@/components/dashboard/WaterTracker";
+import { SuggestionsRow } from "@/components/dashboard/SuggestionsRow";
+import { StatTile } from "@/components/shared/StatTile";
+import { Card } from "@/components/shared/Card";
+import { SectionHeading } from "@/components/shared/SectionHeading";
+import { NutritionSummary } from "@/components/shared/NutritionSummary";
+import { RecipeCard } from "@/components/shared/RecipeCard";
+import { Button } from "@/components/shared/Button";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
+import { mergeClassNames } from "@/lib/helpers/mergeClassNames";
+import { formatCalories } from "@/lib/helpers/format";
+import { DAY_META } from "@/lib/constants/planner";
+import { MEAL_TYPE_ORDER } from "@/lib/constants/taxonomy";
+
+/** Number of meal slots in a day — used to format the "planned" stat label. */
+const TOTAL_MEAL_SLOTS = MEAL_TYPE_ORDER.length;
+
+/**
+ * Today / Dashboard page — the home screen of Verdure.
+ * All data is sourced from `useDashboard`; this component is purely presentational.
+ */
+export default function DashboardPage() {
+  const {
+    greeting,
+    name,
+    todayKey,
+    todaysMeals,
+    todayNutrition,
+    targets,
+    waterMl,
+    glasses,
+    targetGlasses,
+    addGlass,
+    removeGlass,
+    plannedCount,
+    caloriesRemaining,
+    recipeOfTheDay,
+    suggestions,
+    isLoading,
+  } = useDashboard();
+
+  const todayLabel = DAY_META[todayKey].label;
+
+  const loadingView = <LoadingSpinner label="Loading your dashboard" className="py-32" />;
+
+  const emptyPlanState = (
+    <EmptyState
+      icon={CalendarPlus}
+      title="Nothing planned today"
+      description="Add meals to your planner and your nutrition will appear here."
+      action={
+        <Link href="/planner">
+          <Button variant="primary" size="md">
+            Plan today
+          </Button>
+        </Link>
+      }
+    />
+  );
+
+  const recipeOfTheDaySection = recipeOfTheDay ? (
+    <section aria-label="Recipe of the day">
+      <SectionHeading
+        title="Recipe of the day"
+        description="A featured pick to inspire your next meal"
+        className="mb-4"
+      />
+      <RecipeCard
+        recipe={recipeOfTheDay}
+        href={`/recipes/${recipeOfTheDay.slug}`}
+        className="max-w-sm"
+      />
+    </section>
+  ) : null;
+
+  const suggestionsSection =
+    suggestions.length > 0 ? (
+      <SuggestionsRow title="You might like" recipes={suggestions} />
+    ) : null;
+
+  const nutritionSection =
+    plannedCount > 0 ? (
+      <Card variant="elevated" padding="md">
+        <SectionHeading
+          title="Daily nutrition"
+          description="Based on your planned meals today"
+          className="mb-6"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        <NutritionSummary nutrition={todayNutrition} targets={targets} />
+      </Card>
+    ) : (
+      emptyPlanState
+    );
+
+  const dashboardContent = (
+    <div
+      className={mergeClassNames(
+        "space-y-8",
+        "animate-fade-in",
+      )}
+    >
+      {/* Greeting header */}
+      <header>
+        <p className="text-sm font-medium text-text-muted">{todayLabel}</p>
+        <h1 className="mt-0.5 text-2xl font-bold text-text-primary">
+          {greeting},{" "}
+          <span className="text-accent-primary">{name}</span> 👋
+        </h1>
+        <p className="mt-1 text-sm text-text-secondary">
+          Here&apos;s how your day looks so far.
+        </p>
+      </header>
+
+      {/* Stat tiles row */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatTile
+          icon={UtensilsCrossed}
+          title="Meals planned"
+          value={`${plannedCount} / ${TOTAL_MEAL_SLOTS}`}
+          sublabel="today"
+          accent="calories"
+        />
+        <StatTile
+          icon={Flame}
+          title="Calories remaining"
+          value={formatCalories(caloriesRemaining)}
+          sublabel="kcal left"
+          accent="protein"
+        />
+        <StatTile
+          icon={Droplets}
+          title="Water logged"
+          value={`${glasses} glasses`}
+          sublabel={`of ${targetGlasses} target`}
+          accent="carbs"
+        />
+      </div>
+
+      {/* Today's plan + nutrition: two-column on large screens */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <TodayPlanCard todaysMeals={todaysMeals} todayLabel={todayLabel} />
+        {nutritionSection}
+      </div>
+
+      {/* Water tracker */}
+      <WaterTracker
+        glasses={glasses}
+        targetGlasses={targetGlasses}
+        waterMl={waterMl}
+        onAdd={addGlass}
+        onRemove={removeGlass}
+      />
+
+      {/* Recipe of the day */}
+      {recipeOfTheDaySection}
+
+      {/* Suggestions */}
+      {suggestionsSection}
     </div>
+  );
+
+  const pageContent = isLoading ? loadingView : dashboardContent;
+
+  return (
+    <main
+      className={mergeClassNames(
+        "mx-auto w-full max-w-5xl",
+        "px-4 py-8 sm:px-6 lg:px-8",
+      )}
+    >
+      {pageContent}
+    </main>
   );
 }
